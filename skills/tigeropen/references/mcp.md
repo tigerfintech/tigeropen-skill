@@ -7,6 +7,9 @@
 Tiger MCP Server 将老虎 OpenAPI 暴露为 MCP (Model Context Protocol) 工具，集成到 Cursor、Claude Code、Kiro、Trae 等 AI 编辑器。
 Tiger MCP Server exposes Tiger OpenAPI as MCP tools for AI editors like Cursor, Claude Code, Kiro, and Trae.
 
+> **认证边界 / Authentication boundary**：经核验，`openapi-python-sdk@8dd26b7cb278c0cb7005f64a2e7eb3b1fda3b5fc` 中的 `tigermcp` 0.1.7 当前不支持 OAuth2。它未附加 OAuth2 认证器，而是使用 `tiger_id` + RSA 私钥签名。Python 和 Java SDK 均支持个人用户使用 OAuth2，但这不表示 `tigermcp` 会消费其会话；不要假定 `tigeropen auth login` 已为 MCP 配置 OAuth2。
+> The verified `tigermcp` 0.1.7 source in `openapi-python-sdk@8dd26b7cb278c0cb7005f64a2e7eb3b1fda3b5fc` currently does not support OAuth2. It does not attach an OAuth2 authenticator and instead uses `tiger_id` plus RSA private-key signing. Python and Java SDKs both support OAuth2 for personal users, but that does not mean `tigermcp` consumes their sessions; do not assume `tigeropen auth login` configures OAuth2 for MCP.
+
 ## 安装 / Installation
 
 ```bash
@@ -93,13 +96,16 @@ uvx tigermcp
         "TIGEROPEN_PRIVATE_KEY": "your_private_key",
         "TIGEROPEN_ACCOUNT": "your_account",
         "TIGEROPEN_SECRET_KEY": "your_secret_key",
-        "TIGEROPEN_SIGN_TYPE": "TBHK",
-        "TIGERMCP_TOKEN": "your_2fa_token"
+        "TIGEROPEN_LICENSE": "TBHK",
+        "TIGEROPEN_TOKEN": "your_tbhk_2fa_token"
       }
     }
   }
 }
 ```
+
+TBHK 使用 Python SDK 配置源码已定义的 `TIGEROPEN_LICENSE` 和 `TIGEROPEN_TOKEN`；后者是专有两步验证凭据，不是 OAuth2 access token。不要使用 `TIGEROPEN_SIGN_TYPE` 或 `TIGERMCP_TOKEN`：它们不是 Python SDK 配置中定义的环境变量。
+For TBHK, use `TIGEROPEN_LICENSE` and `TIGEROPEN_TOKEN`, which are defined by the Python SDK configuration source; the latter is a proprietary two-factor credential, not an OAuth2 access token. Do not use `TIGEROPEN_SIGN_TYPE` or `TIGERMCP_TOKEN`: they are not environment variables defined by Python SDK configuration.
 
 ### 只读模式(推荐初次使用) / Read-only Mode (Recommended for First-time Use)
 

@@ -11,7 +11,7 @@ The Tiger Open Platform Java SDK provides trading and market data APIs for stock
 - 官方文档 / Docs: https://quant.itigerup.com/openapi/java/overview/introduction
 - GitHub: https://github.com/tigerbrokers/openapi-java-sdk
 - Gitee: https://gitee.com/tigerbrokers/openapi-java-sdk
-- SDK Version: 2.6.0 | Java: JDK 1.8+ (64-bit)
+- SDK Version: 2.7.1 | Java: JDK 1.8+ (64-bit)
 
 ### 支持的市场和品种 / Supported Markets
 
@@ -31,7 +31,7 @@ The Tiger Open Platform Java SDK provides trading and market data APIs for stock
 <dependency>
   <groupId>io.github.tigerbrokers</groupId>
   <artifactId>openapi-java-sdk</artifactId>
-  <version>2.6.0</version>
+  <version>2.7.1</version>
 </dependency>
 ```
 
@@ -51,7 +51,7 @@ The Tiger Open Platform Java SDK provides trading and market data APIs for stock
 
 ```groovy
 dependencies {
-    implementation 'io.github.tigerbrokers:openapi-java-sdk:2.6.0'
+    implementation 'io.github.tigerbrokers:openapi-java-sdk:2.7.1'
 }
 ```
 
@@ -68,8 +68,8 @@ mvn clean install
 1. 开通老虎证券账户并入金 / Open a Tiger Brokers account and fund it
 2. 个人用户访问 https://developer.itigerup.com/profile 激活 API 权限 / Individual users activate API permissions
    机构用户访问机构账户中心 / Institutional users visit institutional account center
-3. 获取 `tiger_id`、RSA 私钥(**PKCS#8 格式**)和资金账号 / Obtain `tiger_id`, RSA private key (**PKCS#8 format**), and account
-4. 导出配置文件 `tiger_openapi_config.properties` / Export config file
+3. 个人用户优先使用下方 OAuth2 配置；OAuth2 模式不需要 `tiger_id` 或 RSA 私钥 / Individual users should prefer the OAuth2 setup below; OAuth2 mode does not require `tiger_id` or an RSA private key
+4. 机构 / Agency、TBHK 专有两步验证和 RSA 签名用户准备 `tiger_id`、RSA 私钥（PKCS#8 格式）、资金账号及所需配置文件 / Organizations / Agency, TBHK proprietary two-factor authentication, and RSA-signature users prepare `tiger_id`, an RSA private key (PKCS#8 format), an account, and required config files
 
 > 私钥不会保存在服务端，刷新页面后消失，请务必保存。Private key is not stored on server; save it before refreshing the page.
 > Java SDK 使用 PKCS#8 格式（`private_key_pk8`）。Java SDK uses PKCS#8 format.
@@ -82,9 +82,31 @@ mvn clean install
 | 环球账户 Global (Live) | 以 U 开头，如 U12300123 | - |
 | 模拟账户 Paper | 17位数字，测试用，无需真实资金 | 测试推荐 |
 
-## 配置 / Configuration
+## 认证选择 / Authentication Choice
 
-### 配置文件格式 / Config File Format
+### 个人用户：OAuth2（首选）/ Individual users: OAuth2 (preferred)
+
+当前 Java SDK v2.7.0+ 提供 `OAuth2SessionManager` 和 `OAuth2Authentication`；以下示例使用已验证的 v2.7.1。授权必须显式完成；请求时缺少授权不会隐式打开浏览器。
+The Java SDK provides `OAuth2SessionManager` and `OAuth2Authentication` from v2.7.0+; the example uses verified v2.7.1. Authorization must be completed explicitly; an unauthorized request does not open a browser implicitly.
+
+```java
+import com.tigerbrokers.stock.openapi.client.auth.oauth2.OAuth2Authentication;
+import com.tigerbrokers.stock.openapi.client.auth.oauth2.OAuth2SessionManager;
+import com.tigerbrokers.stock.openapi.client.config.ClientConfig;
+
+OAuth2SessionManager sessions = OAuth2SessionManager.builder().build();
+sessions.loginIfNeeded(url -> System.out.println("Open the authorization URL: " + url));
+
+ClientConfig clientConfig = ClientConfig.DEFAULT_CONFIG;
+clientConfig.authentication = new OAuth2Authentication(sessions);
+```
+
+OAuth2 请求使用 bearer access token；`tigerId` 和 RSA 私钥不参与此认证方式。机构 / Agency、TBHK 专有两步验证和需要 RSA 签名的既有集成请使用下方 RSA 配置。
+OAuth2 requests use a bearer access token; `tigerId` and the RSA private key do not participate in this authentication mode. Organizations / Agency, TBHK proprietary two-factor authentication, and existing integrations that require RSA signatures use the RSA setup below.
+
+### RSA 签名：机构 / Agency、TBHK 和既有集成 / RSA signatures: organizations / Agency, TBHK, and existing integrations
+
+#### 配置文件格式 / Config File Format
 
 从开发者网站导出 `tiger_openapi_config.properties`，放入 `clientConfig.configFilePath` 指定的目录。
 Export `tiger_openapi_config.properties` from developer website and place it in the `configFilePath` directory.
@@ -103,8 +125,8 @@ env=PROD
 > Java SDK 同时支持 **PKCS#8**（`private_key_pk8`）和 **PKCS#1**（`private_key_pk1`）格式，优先读取 `private_key_pk8`。
 > Java SDK supports both PKCS#8 (`private_key_pk8`) and PKCS#1 (`private_key_pk1`). `private_key_pk8` takes priority.
 
-> 港股牌照(TBHK)还需将 `tiger_openapi_token.properties` 放入同一目录。Token 有效期 30 天。
-> HK license (TBHK) also requires `tiger_openapi_token.properties` in the same directory. Token valid for 30 days.
+> 港股牌照 (TBHK) 还需将 `tiger_openapi_token.properties` 放入同一目录。该 token 是 TBHK 专有两步验证凭据，不属于 OAuth2。
+> HK license (TBHK) also requires `tiger_openapi_token.properties` in the same directory. This token is a proprietary TBHK two-factor credential, not OAuth2.
 
 ### API 配置与客户端初始化 / API Configuration & Client Initialization
 
@@ -129,10 +151,10 @@ static {
     // clientConfig.failRetryCounts = 2;             // API请求失败重试次数(最多5), default 2
     // clientConfig.timeZone = TimeZoneId.Shanghai;  // 默认时区
     // clientConfig.language = Language.en_US;        // 默认语言
-    // clientConfig.secretKey = "xxxxxx";             // 机构用户私钥 / Institutional secret key
-    // clientConfig.isAutoRefreshToken = false;       // TBHK牌照自动刷新token, default false
-    // clientConfig.refreshTokenIntervalDays = 5;    // 自动刷新周期(天)
-    // clientConfig.refreshTokenTime = "12:30:00";   // 自动刷新时间 HH:mm:ss
+    // clientConfig.secretKey = "xxxxxx";             // 机构 / Agency 用户私钥 / Organization / Agency secret key
+    // clientConfig.isAutoRefreshToken = false;       // TBHK 专有两步验证 token 自动刷新 / proprietary TBHK two-factor token refresh, not OAuth2
+    // clientConfig.refreshTokenIntervalDays = 5;    // 专有 token 自动刷新周期(天) / proprietary token refresh interval (days)
+    // clientConfig.refreshTokenTime = "12:30:00";   // 专有 token 自动刷新时间 HH:mm:ss / proprietary token refresh time
 
     client = TigerHttpClient.getInstance().clientConfig(clientConfig);
 }
@@ -160,7 +182,7 @@ TigerHttpClient client = TigerHttpClient.getInstance().clientConfig(clientConfig
 | `defaultAccount` | 资金账号，综合/模拟账号 (配置文件优先) |
 | `privateKey` | RSA 私钥 PKCS#8 格式 (配置文件优先) |
 | `secretKey` | 机构交易员密钥，个人用户不设置 |
-| `token` | TBHK 牌照两步验证 |
+| `token` | TBHK 专有两步验证凭据，不属于 OAuth2 / proprietary TBHK two-factor credential, not OAuth2 |
 | `isSslSocket` | 长连接是否使用 SSL |
 | `isAutoGrabPermission` | 是否启动时抢占行情 |
 | `failRetryCounts` | 失败重试次数，最多5 |
@@ -840,5 +862,5 @@ https://github.com/tigerfintech/openapi-java-sdk-demo
 - 行情权限需单独购买，API 与 App 独立 / Quote permissions require separate purchase
 - 同一 tiger_id 只能有一个 WebSocket 长连接 / Only one WebSocket connection per tiger_id
 - 机构用户需额外配置 `secretKey` / Institutional users must set `secretKey`
-- TBHK 牌照需配置 token，有效期 30 天，可配置自动刷新 / TBHK license needs token (30-day expiry, auto-refresh available)
+- TBHK 牌照使用专有两步验证 token；可使用 SDK 的现有 token 刷新配置。该 token 不属于 OAuth2 / TBHK uses a proprietary two-factor token and can use the SDK's existing token-refresh configuration. This token is not OAuth2
 - 官方文档 / Official docs: https://quant.itigerup.com/openapi/java/overview/introduction

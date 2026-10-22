@@ -61,8 +61,8 @@ python -c "import tigeropen; print(tigeropen.__VERSION__)"
 1. 开通老虎证券账户并入金 / Open a Tiger Brokers account and fund it
 2. 个人用户访问 https://developer.itigerup.com/profile 激活 API 权限 / Individual users activate API permissions
    机构用户访问机构账户中心 / Institutional users visit institutional account center
-3. 获取 `tiger_id`、RSA 私钥(PKCS#1格式)和资金账号 / Obtain `tiger_id`, RSA private key (PKCS#1 format), and account
-4. 导出配置文件 `tiger_openapi_config.properties` / Export config file
+3. 个人用户优先使用下方 OAuth2 配置；OAuth2 模式不需要 `tiger_id` 或 RSA 私钥 / Individual users should prefer the OAuth2 setup below; OAuth2 mode does not require `tiger_id` or an RSA private key
+4. 机构 / Agency、TBHK 专有两步验证和 RSA 签名用户准备 `tiger_id`、RSA 私钥(PKCS#1格式)、资金账号及所需配置文件 / Organizations / Agency, TBHK proprietary two-factor authentication, and RSA-signature users prepare `tiger_id`, an RSA private key (PKCS#1 format), an account, and required config files
 
 > 私钥不会保存在服务端，刷新页面后消失，请务必保存。Private key is not stored on server; save it before refreshing the page.
 > Java 使用 PKCS#8 格式，Python 使用 PKCS#1 格式。Java uses PKCS#8, Python uses PKCS#1.
@@ -75,9 +75,35 @@ python -c "import tigeropen; print(tigeropen.__VERSION__)"
 | 环球账户 Global (Live) | 环球账户类型，不支持窝轮/牛熊证 | - |
 | 模拟账户 Paper | 测试用，支持美股/港股/A股/期权，无需真实资金 | 测试推荐 |
 
-## 配置 / Configuration
+## 认证选择 / Authentication Choice
 
-### 方式一：配置文件(推荐) / Config File (Recommended)
+### 个人用户：OAuth2（首选）/ Individual users: OAuth2 (preferred)
+
+当前 Python SDK 提供 `OAuth2SessionManager` 和 `OAuth2Authentication`。通过**同一个 manager** 显式完成授权，再创建使用 OAuth2 的客户端配置；业务调用不会隐式启动授权流程。
+The current Python SDK provides `OAuth2SessionManager` and `OAuth2Authentication`. Complete authorization explicitly through the **same manager** before creating an OAuth2 client configuration; business calls do not start authorization implicitly.
+
+```python
+from tigeropen.auth.oauth2 import OAuth2Authentication, OAuth2SessionManager
+from tigeropen.tiger_open_config import TigerOpenClientConfig
+
+# login_if_needed uses loopback + PKCE when authorization is needed /
+# 授权需要时，login_if_needed 使用 loopback + PKCE
+sessions = OAuth2SessionManager()
+sessions.login_if_needed(lambda url: print("Open the authorization URL:", url))
+
+client_config = TigerOpenClientConfig()
+client_config.authentication = OAuth2Authentication(sessions)
+```
+
+`tigeropen auth login` 授权的是 CLI 业务命令，而不是上面的默认 Python SDK manager：CLI 使用独立的 `cli` OAuth 客户端和凭据，默认 SDK manager 使用 `sdk-python`。CLI 登录后不能直接用于此 Python 代码。
+`tigeropen auth login` authorizes CLI business commands, not the default Python SDK manager above: the CLI uses a separate `cli` OAuth client and credentials, while the default SDK manager uses `sdk-python`. A CLI login cannot be used directly by this Python code.
+
+OAuth2 请求使用 bearer access token；`tiger_id` 和 RSA 私钥不参与该认证方式。机构 / Agency、TBHK 专有两步验证和需要 RSA 签名的既有集成请使用下方 RSA 配置。
+OAuth2 requests use a bearer access token; `tiger_id` and the RSA private key do not participate in this authentication mode. Organizations / Agency, TBHK proprietary two-factor authentication, and existing integrations that require RSA signatures use the RSA setup below.
+
+### RSA 签名：机构 / Agency、TBHK 和既有集成 / RSA signatures: organizations / Agency, TBHK, and existing integrations
+
+#### 配置文件 / Config File
 
 从开发者网站导出配置文件 `tiger_openapi_config.properties`，放入合适的系统路径(请不要修改文件名)。
 Export config file from developer website and place it in a suitable path.
@@ -104,8 +130,8 @@ client_config = TigerOpenClientConfig(props_path='/path/to/your/config/')
 # Or place config file in current directory; SDK defaults to current path
 ```
 
-> 港股牌照(TBHK)还需将 `tiger_openapi_token.properties` 放入同一目录。
-> HK license (TBHK) also requires `tiger_openapi_token.properties` in the same directory.
+> 港股牌照 (TBHK) 还需将 `tiger_openapi_token.properties` 放入同一目录。该 token 是 TBHK 专有两步验证凭据，不属于 OAuth2。
+> HK license (TBHK) also requires `tiger_openapi_token.properties` in the same directory. This token is a proprietary TBHK two-factor credential, not OAuth2.
 
 ### 方式二：环境变量 / Environment Variables
 
@@ -116,8 +142,8 @@ export TIGEROPEN_ACCOUNT="your_account"
 # 可选 / Optional:
 # export TIGEROPEN_PROPS_PATH="/path/to/config/"  # 配置文件目录 / Config file directory
 # export TIGEROPEN_LICENSE="TBSG"
-# export TIGEROPEN_SECRET_KEY="your_secret_key"  # 机构用户 / Institutional users
-# export TIGEROPEN_TOKEN="your_2fa_token"  # TBHK 牌照 / TBHK license
+# export TIGEROPEN_SECRET_KEY="your_secret_key"  # 机构 / Agency 用户 / Organization / Agency users
+# export TIGEROPEN_TOKEN="your_tbhk_2fa_token"  # TBHK 专有两步验证，非 OAuth2 / proprietary TBHK two-factor credential, not OAuth2
 ```
 
 ```python
@@ -147,9 +173,9 @@ client_config.language = Language.zh_CN  # 可选，默认英语 / Optional, def
 
 ```python
 client_config.secret_key = 'your_secret_key'  # 在机构中心获取 / Obtain from institutional center
-# 香港机构(TBHK牌照)需额外设置 token / HK institutional (TBHK license) needs token:
-# client_config.token = 'your_2fa_token'
-# token 有效期30天，可配置自动刷新 / Token valid for 30 days, can auto-refresh:
+# 香港机构 (TBHK 牌照) 需额外设置专有两步验证 token；它不属于 OAuth2 / HK institutional (TBHK license) needs a proprietary two-factor token; it is not OAuth2:
+# client_config.token = 'your_tbhk_2fa_token'
+# 可配置 SDK 的既有 token 刷新机制 / The SDK's existing token-refresh mechanism can be configured:
 # client_config.token_refresh_duration = 24 * 60 * 60  # 单位秒 / seconds
 ```
 
@@ -515,7 +541,8 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
 ## 注意事项 / Notes
 
-- 认证使用 RSA 签名，Python SDK 支持 PKCS#1 和 PKCS#8 两种格式（DER base64）/ Authentication uses RSA signatures, Python SDK supports both PKCS#1 and PKCS#8 DER base64
+- 个人用户首选 OAuth2；RSA 签名适用于机构 / Agency、TBHK 专有两步验证和既有集成。TBHK token 与 OAuth2 无关 / Individual users prefer OAuth2; RSA signatures apply to organizations / Agency, TBHK proprietary two-factor authentication, and existing integrations. The TBHK token is unrelated to OAuth2
+- Python SDK 的 RSA 签名支持 PKCS#1 和 PKCS#8 两种格式（DER base64）/ Python SDK RSA signatures support both PKCS#1 and PKCS#8 DER base64
 - 私钥可通过 `read_private_key('path/to/pem')` 读取文件，或直接赋值字符串内容 / Private key via `read_private_key()` or direct string
 - `QuoteClient` 应创建一次并复用 / Create once and reuse
 - 行情权限需单独购买，API 与 App 独立 / Quote permissions require separate purchase

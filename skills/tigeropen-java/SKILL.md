@@ -8,7 +8,7 @@ license: Apache-2.0
 compatibility: Requires Java JDK 1.8+, Maven or Gradle, and a Tiger Brokers developer account
 metadata:
   author: tigerbrokers
-  version: "2.6.0"
+  version: "2.7.1"
   language: zh_CN, en_US
 ---
 
@@ -21,7 +21,7 @@ metadata:
 
 - Docs: https://docs.itigerup.com/docs/prepare-java
 - GitHub: https://github.com/tigerbrokers/openapi-java-sdk
-- SDK: Maven `io.github.tigerbrokers:openapi-java-sdk` | Java 1.8+
+- SDK: Maven `io.github.tigerbrokers:openapi-java-sdk:2.7.1` | Java 1.8+ | OAuth2 requires v2.7.0+
 
 ## Language Rules / 语言规则
 
@@ -41,17 +41,23 @@ This skill is organized into focused reference files. Load the relevant guide ba
 
 ## Quick Start
 
+个人用户优先使用 OAuth2，需 Java SDK v2.7.0+；下面示例使用已验证的 v2.7.1。示例显式输出授权 URL；完成授权后，`OAuth2Authentication` 会用于请求认证。机构 / Agency、TBHK 专有两步验证和既有 RSA 用户请使用 [quickstart](references/quickstart.md) 中的 RSA 配置。
+For individual users, prefer OAuth2 with Java SDK v2.7.0+; the example uses verified v2.7.1. The example explicitly prints an authorization URL; after authorization, `OAuth2Authentication` is used for request authentication. Organizations / Agency, TBHK proprietary two-factor authentication, and existing RSA users should use the RSA setup in [quickstart](references/quickstart.md).
+
 ```java
+import com.tigerbrokers.stock.openapi.client.auth.oauth2.OAuth2Authentication;
+import com.tigerbrokers.stock.openapi.client.auth.oauth2.OAuth2SessionManager;
 import com.tigerbrokers.stock.openapi.client.config.ClientConfig;
 import com.tigerbrokers.stock.openapi.client.https.client.TigerHttpClient;
 import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteMarketRequest;
 import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteMarketResponse;
+import com.tigerbrokers.stock.openapi.client.struct.enums.Market;
 
-// 1. Configure / 配置
+// 1. Authorize and configure OAuth2 / 授权并配置 OAuth2
+OAuth2SessionManager sessions = OAuth2SessionManager.builder().build();
+sessions.loginIfNeeded(url -> System.out.println("Open the authorization URL: " + url));
 ClientConfig clientConfig = ClientConfig.DEFAULT_CONFIG;
-clientConfig.tigerId = "your_tiger_id";
-clientConfig.defaultAccount = "your_account";
-clientConfig.privateKey = "your_private_key_content";
+clientConfig.authentication = new OAuth2Authentication(sessions);
 
 // 2. Create client / 创建客户端
 TigerHttpClient client = TigerHttpClient.getInstance().clientConfig(clientConfig);

@@ -20,7 +20,33 @@ Query market data, manage orders, and view account info without writing Python c
 
 ---
 
-## 配置 / Configuration
+## 个人 OAuth2 认证（首选）/ Individual OAuth2 Authentication (Preferred)
+
+当前 Python SDK CLI 将授权与业务命令分离：先显式授权，业务命令不会隐式启动浏览器授权。
+The current Python SDK CLI separates authorization from business commands: authorize explicitly first; business commands do not start browser authorization implicitly.
+
+```bash
+# 本地桌面且可使用浏览器：首选 loopback + PKCE /
+# Desktop with a local browser: prefer loopback + PKCE
+tigeropen auth login --loopback
+tigeropen auth status
+
+# 远程 shell、容器或无本地浏览器：设备授权 /
+# Remote shell, container, or no local browser: device authorization
+tigeropen auth login
+tigeropen auth status
+
+# OAuth2 mode for a CLI business command / OAuth2 模式调用 CLI 业务命令
+tigeropen --auth oauth2 quote briefs AAPL
+```
+
+`auth login --loopback` 使用 loopback 浏览器重定向和 PKCE，是有本地浏览器时的首选。普通 `auth login` 默认使用设备授权，适用于远程或无头环境；该流程没有 loopback + PKCE 的重定向绑定，因此更易受钓鱼攻击。本地浏览器可用时不要将其作为首选。`auth status` 是不输出 bearer token 的安全诊断命令。
+`auth login --loopback` uses the loopback browser-redirect flow with PKCE and is preferred when a local browser is available. Plain `auth login` defaults to device authorization for remote or headless environments; it lacks the redirect binding of loopback + PKCE and is more susceptible to phishing, so do not prefer it when a local browser is available. `auth status` is the safe diagnostic command and does not print a bearer token.
+
+CLI OAuth authorization is only for CLI business commands. It uses a separate `cli` OAuth client and credentials, so it does not authorize a default Python SDK `OAuth2SessionManager` (`sdk-python`); use that manager's explicit SDK authorization path for Python code. OAuth2 credentials are separate from the `tiger_id`, private key, and proprietary TBHK two-factor token used by the RSA configuration below.
+CLI OAuth 授权仅用于 CLI 业务命令。CLI 使用独立的 `cli` OAuth 客户端和凭据，不能授权默认 Python SDK `OAuth2SessionManager`（`sdk-python`）；Python 代码应使用该 manager 自己的显式 SDK 授权路径。OAuth2 凭据与下文 RSA 配置中的 `tiger_id`、私钥和 TBHK 专有两步验证 token 是不同凭据。
+
+## RSA 配置：机构 / Agency、TBHK 和既有集成 / RSA Configuration: Organizations / Agency, TBHK, and Existing Integrations
 
 ### 初始化配置 / Initialize Config
 
@@ -496,7 +522,12 @@ tigeropen push asset
 tigeropen [全局选项 Global Options]
 ├── version                             # SDK 版本 Version
 ├── uninstall                           # 卸载 Uninstall (--remove-config 删除凭证)
-├── config                              # 配置管理 Configuration
+├── auth                                # OAuth2 authorization
+│   ├── login                           # 显式授权 / Explicit authorization
+│   ├── login-device                    # 设备授权 / Device authorization
+│   ├── status                          # 查看 OAuth2 会话（安全诊断）/ Safely inspect OAuth2 session
+│   └── logout                          # 撤销并清除会话 / Revoke and clear session
+├── config                              # RSA 配置管理 / RSA configuration
 │   ├── init                            # 交互式配置 Interactive setup
 │   ├── show                            # 查看配置（脱敏）Show config (masked)
 │   ├── set <KEY> <VALUE>               # 设置配置项 Set config value

@@ -115,9 +115,9 @@ cp -r /tmp/tigeropen-skill/skills/tigeropen-java .claude/skills/
 ### 前置条件
 
 1. **Python SDK**: `pip install tigeropen` (Python 3.8+)
-2. **Java SDK**: Maven 依赖 `io.github.tigerbrokers:openapi-java-sdk` (JDK 1.8+)
+2. **Java SDK**: Maven 依赖 `io.github.tigerbrokers:openapi-java-sdk:2.7.1`（JDK 1.8+；个人 OAuth2 需要 v2.7.0+）
 3. 老虎证券账户和 API 权限（[开发者页面](https://developer.itigerup.com/)）
-4. 准备好 `tiger_id`、私钥文件和 `account`
+4. 认证选择：个人用户使用 Python 或 Java SDK 时，优先使用各自的 [Python quickstart](skills/tigeropen/references/quickstart.md) 或 [Java quickstart](skills/tigeropen-java/references/quickstart.md) 中的 OAuth2 配置；机构 / Agency、TBHK 专有两步验证，以及 Go、Rust、TypeScript、C++、C# SDK 保持使用 RSA 签名配置。TBHK 专有两步验证 token 不属于 OAuth2。
 
 ### 仓库结构
 
@@ -259,9 +259,9 @@ After installing, use natural language:
 ### Prerequisites
 
 1. **Python SDK**: `pip install tigeropen` (Python 3.8+)
-2. **Java SDK**: Maven dependency `io.github.tigerbrokers:openapi-java-sdk` (JDK 1.8+)
+2. **Java SDK**: Maven dependency `io.github.tigerbrokers:openapi-java-sdk:2.7.1` (JDK 1.8+; individual OAuth2 requires v2.7.0+)
 3. Tiger Brokers account with API access ([Developer Page](https://developer.itigerup.com/))
-4. Have your `tiger_id`, private key file, and `account` ready
+4. Authentication choice: for individual users of the Python or Java SDK, prefer the OAuth2 setup in the applicable [Python quickstart](skills/tigeropen/references/quickstart.md) or [Java quickstart](skills/tigeropen-java/references/quickstart.md); organizations / Agency, TBHK proprietary two-factor authentication, and the Go, Rust, TypeScript, C++, and C# SDKs continue to use RSA-signature configuration. The TBHK proprietary two-factor token is not OAuth2.
 
 ### Repository Structure
 

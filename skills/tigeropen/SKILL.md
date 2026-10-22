@@ -12,14 +12,9 @@ metadata:
   language: zh_CN, en_US
   openclaw:
     requires:
-      env:
-        - TIGEROPEN_TIGER_ID
-        - TIGEROPEN_PRIVATE_KEY
-        - TIGEROPEN_ACCOUNT
       bins:
         - pip
         - python
-    primaryEnv: TIGEROPEN_TIGER_ID
 ---
 
 # Tiger Open API Python SDK
@@ -52,29 +47,30 @@ This skill is organized into focused reference files. Load the relevant guide ba
 
 ## Quick Start
 
+个人用户优先使用 OAuth2：必须通过**同一个 SDK `OAuth2SessionManager`** 显式完成授权，再将 OAuth2 authentication 附加到客户端配置。`tigeropen auth login` 仅授权 CLI 业务命令；CLI 使用独立的 `cli` OAuth 客户端和凭据，不能授权下面默认 `sdk-python` manager。OAuth2 模式不使用 `tiger_id` 或 RSA 私钥。机构 / Agency、TBHK 专有两步验证和既有 RSA 用户请使用 [quickstart](references/quickstart.md) 中的 RSA 配置。
+For individual users, prefer OAuth2: explicitly authorize the **same SDK `OAuth2SessionManager`** before attaching OAuth2 authentication to the client config. `tigeropen auth login` authorizes CLI business commands only; the CLI has a separate `cli` OAuth client and credentials, so it cannot authorize the default `sdk-python` manager below. OAuth2 mode does not use `tiger_id` or an RSA private key. Organizations / Agency, TBHK proprietary two-factor authentication, and existing RSA users should use the RSA setup in [quickstart](references/quickstart.md).
+
 ```python
-from tigeropen.common.consts import Language, Market
+from tigeropen.auth.oauth2 import OAuth2Authentication, OAuth2SessionManager
+from tigeropen.common.consts import Market
 from tigeropen.tiger_open_config import TigerOpenClientConfig
-from tigeropen.common.util.signature_utils import read_private_key
 from tigeropen.quote.quote_client import QuoteClient
 from tigeropen.trade.trade_client import TradeClient
 
-# 1. Configure / 配置
-# 方式一：配置文件(推荐) / Method 1: Config file (recommended)
-config = TigerOpenClientConfig(props_path='/path/to/your/config/')
+# 1. Authorize this SDK session explicitly (loopback + PKCE) /
+#    显式授权当前 SDK 会话（loopback + PKCE）
+sessions = OAuth2SessionManager()
+sessions.login_if_needed(lambda url: print("Open the authorization URL:", url))
 
-# 方式二：代码赋值 / Method 2: Code assignment
-# config = TigerOpenClientConfig()
-# config.tiger_id = 'your_tiger_id'
-# config.private_key = read_private_key('/path/to/your_private_key.pem')
-# config.account = 'your_account'
-# config.language = Language.en_US
+# 2. Attach the authorized session / 附加已授权会话
+config = TigerOpenClientConfig()
+config.authentication = OAuth2Authentication(sessions)
 
-# 2. Query quotes / 查询行情
+# 3. Query quotes / 查询行情
 quote_client = QuoteClient(config)
 quote = quote_client.get_market_status(Market.US)
 
-# 3. Place order / 下单
+# 4. Place order / 下单
 trade_client = TradeClient(config)
 # See references/trade.md for order examples
 ```
